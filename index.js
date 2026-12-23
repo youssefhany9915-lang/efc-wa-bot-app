@@ -154,7 +154,10 @@ async function handleMessage(sock, m, botIds) {
 async function start() {
   fs.mkdirSync(CFG.authDir, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(CFG.authDir);
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  const DEFAULT_WA_VERSION = [2, 3000, 1060042243];
+  const fetched = await fetchLatestBaileysVersion().catch(() => null);
+  const version = fetched?.version || DEFAULT_WA_VERSION;
+  log('[wa] using version ' + JSON.stringify(version));
 
   const sock = makeWASocket({
     version,
