@@ -5,6 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
+import QRCode from 'qrcode';
 import makeWASocket, {
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
@@ -22,7 +23,7 @@ const CFG = {
   authDir: process.env.AUTH_DIR || '/data/auth',
   botPhone: (process.env.BOT_PHONE || '').replace(/\D/g, ''),
   groups: (process.env.GROUPS || '').split(',').map((s) => s.trim()).filter(Boolean),
-  port: Number(process.env.PORT || 8080),
+  port: Number(process.env.PORT || process.env.SERVER_PORT || 8080),
   logLevel: process.env.LOG_LEVEL || 'silent',
   dryRun: process.env.DRY_RUN === '1',
 };
@@ -44,8 +45,19 @@ function remember(id) {
 }
 
 // ---------- health server (Railway healthcheck + uptime probe) ----------
+let latestQr = null;
+
 function startHealthServer() {
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
+    if (req.url && req.url.startsWith('/qr.png')) {
+      if (!latestQr) { res.writeHead(404); res.end('no qr yet'); return; }
+      try {
+        const buf = await QRCode.toBuffer(latestQr, { type: 'png', width: 640, margin: 2 });
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+        res.end(buf);
+      } catch (e) { res.writeHead(500); res.end('qr error'); }
+      return;
+    }
     const body = JSON.stringify({
       ok: true,
       uptime_s: Math.round((Date.now() - startedAt) / 1000),
@@ -162,6 +174,7 @@ async function start() {
       } else {
         qrcode.generate(qr, { small: true });
       }
+      latestQr = qr;
       if (!state.creds.registered) log(`QRSTRING=${qr}`);
     }
     if (connection === 'open') {

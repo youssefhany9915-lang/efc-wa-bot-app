@@ -9,10 +9,13 @@
     "start": "node index.js",
     "dry": "node test-dry.js"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "baileys": "7.3.0",
     "pino": "^9.5.0",
-    "qrcode-terminal": "^0.12.0"
+    "qrcode-terminal": "^0.12.0",
+    "qrcode": "^1.5.4"
   }
 }
