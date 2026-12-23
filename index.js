@@ -156,14 +156,17 @@ async function start() {
 
   let pairingRequested = false;
   let pairingTries = 0;
+  let lastPairAttempt = 0;
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect, qr } = update;
     if (qr) {
       if (!state.creds.registered && CFG.botPhone) {
-        if (!pairingRequested || pairingTries < 3) {
+        const due = Date.now() - lastPairAttempt > 60000;
+        if (pairingTries < 25 && due) {
           pairingRequested = true;
           pairingTries += 1;
+          lastPairAttempt = Date.now();
           try {
             const code = await sock.requestPairingCode(CFG.botPhone);
             log(`PAIRING_CODE=${code}`);
