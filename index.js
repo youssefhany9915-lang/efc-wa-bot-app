@@ -142,26 +142,27 @@ async function start() {
 
   sock.ev.on('creds.update', saveCreds);
 
-  if (!state.creds.registered && CFG.botPhone) {
-    // Pairing code: the user enters it on the phone (Linked devices -> Link with phone number).
-    (async () => {
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          await sleep(4000 * attempt);
-          const code = await sock.requestPairingCode(CFG.botPhone);
-          log(`PAIRING_CODE=${code}`);
-          return;
-        } catch (e) {
-          log(`[pair] attempt ${attempt} failed: ${e.message}`);
-        }
-      }
-      log('[pair] could not request a pairing code; falling back to QR');
-    })();
-  }
+  let pairingRequested = false;
+  let pairingTries = 0;
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect, qr } = update;
-    if (qr && !CFG.botPhone) qrcode.generate(qr, { small: true });
+    if (qr) {
+      if (!state.creds.registered && CFG.botPhone) {
+        if (!pairingRequested || pairingTries < 3) {
+          pairingRequested = true;
+          pairingTries += 1;
+          try {
+            const code = await sock.requestPairingCode(CFG.botPhone);
+            log(`PAIRING_CODE=${code}`);
+          } catch (e) {
+            log(`[pair] attempt ${pairingTries} failed: ${e.message}`);
+          }
+        }
+      } else {
+        qrcode.generate(qr, { small: true });
+      }
+    }
     if (connection === 'open') {
       log(`[wa] connected as ${sock.user?.id || 'unknown'}`);
     }
