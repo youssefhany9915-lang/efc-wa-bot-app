@@ -163,7 +163,7 @@ async function start() {
     version,
     auth: state,
     logger: pino({ level: CFG.logLevel }),
-    browser: Browsers.macOS('Desktop'),
+    browser: Browsers.ubuntu('Chrome'),
     markOnlineOnConnect: false,
     syncFullHistory: false,
     generateHighQualityLinkPreview: false,
@@ -185,7 +185,7 @@ async function start() {
           pairingTries += 1;
           lastPairAttempt = Date.now();
           try {
-            const code = await sock.requestPairingCode(CFG.botPhone);
+            const code = await sock.requestPairingCode(CFG.botPhone, 'EFCBOT01');
             log(`PAIRING_CODE=${code}`);
           } catch (e) {
             log(`[pair] attempt ${pairingTries} failed: ${e.message}`);
