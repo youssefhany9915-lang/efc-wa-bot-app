@@ -7,7 +7,8 @@ const OPENROUTER_KEY = process.env.OPENROUTER_API_KEY || '';
 
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
-const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free';
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'nvidia/nemotron-3.5-lightning:free';
+const SUPABASE_URL = process.env.SUPABASE_URL || '';
 
 async function gemini(system, question) {
   if (!GEMINI_KEY) throw new Error('no gemini key');
@@ -55,6 +56,22 @@ async function openaiCompatible(name, base, key, model, system, question) {
 const groq = (s, q) => openaiCompatible('groq', 'https://api.groq.com/openai/v1', GROQ_KEY, GROQ_MODEL, s, q);
 const openrouter = (s, q) => openaiCompatible('openrouter', 'https://openrouter.ai/api/v1', OPENROUTER_KEY, OPENROUTER_MODEL, s, q);
 
+// Last resort: the project's own wa-bot edge function (same knowledge base, its own provider chain).
+async function edge(system, question) {
+  if (!SUPABASE_URL) throw new Error('no supabase url');
+  const res = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/wa-bot?dry=1`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question }),
+    signal: AbortSignal.timeout(Math.max(TIMEOUT, 30000)),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`edge ${res.status}`);
+  const text = (data?.reply || '').trim();
+  if (!text) throw new Error('edge empty');
+  return text;
+}
+
 export function providerStatus() {
   return {
     gemini: Boolean(GEMINI_KEY),
@@ -71,7 +88,7 @@ export async function answer({ prompt, context, question }) {
     context ? context : '(مفيش نتيجة من المكتبة لهذا السؤال)',
   ].join('\n');
 
-  const chain = [gemini, groq, openrouter];
+  const chain = [gemini, groq, openrouter, edge];
   const errors = [];
   for (const fn of chain) {
     try {
