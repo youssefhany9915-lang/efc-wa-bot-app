@@ -49,6 +49,20 @@ let latestQr = null;
 
 function startHealthServer() {
   const server = http.createServer(async (req, res) => {
+    if (req.url === '/qr' || req.url === '/qr/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<title>QR واتساب</title>
+<style>body{font-family:system-ui,sans-serif;text-align:center;background:#111;color:#eee;margin:0;padding:16px}
+img{width:min(88vw,420px);height:auto;background:#fff;padding:8px;border-radius:12px}
+p{font-size:15px;line-height:1.6}</style>
+<p>واتساب → الإعدادات → الأجهزة المرتبطة → ربط جهاز → ربط برمز QR</p>
+<img id="q" src="/qr.png?t=${Date.now()}" alt="QR">
+<p id="s">بيتحدّث لوحده كل ٥ ثواني</p>
+<script>setInterval(()=>{document.getElementById('q').src='/qr.png?t='+Date.now();},5000);</script>
+</html>`);
+      return;
+    }
     if (req.url && req.url.startsWith('/qr.png')) {
       if (!latestQr) { res.writeHead(404); res.end('no qr yet'); return; }
       try {
