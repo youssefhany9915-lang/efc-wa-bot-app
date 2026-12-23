@@ -49,6 +49,36 @@ let latestQr = null;
 
 function startHealthServer() {
   const server = http.createServer(async (req, res) => {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
+      res.end();
+      return;
+    }
+    if (req.url && req.url.startsWith('/ask')) {
+      const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json; charset=utf-8' };
+      try {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        const q = String(body.q || '').slice(0, 500).trim();
+        if (!q) { res.writeHead(400, cors); res.end(JSON.stringify({ error: 'اكتب سؤالك' })); return; }
+        const meta = {
+          object: 'whatsapp_business_account',
+          entry: [{ id: 'web', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', messages: [{ from: '201000000000', id: `web-${Date.now()}`, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: q } }] } }] }],
+        };
+        const r = await fetch('https://vivlrocmcjbjakbdoubs.supabase.co/functions/v1/wa-bot?dry=1', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(meta), signal: AbortSignal.timeout(60000),
+        });
+        const data = await r.json().catch(() => null);
+        if (!r.ok || !data) { res.writeHead(502, cors); res.end(JSON.stringify({ error: 'مش قادر أوصل للمحرك دلوقتي' })); return; }
+        res.writeHead(200, cors);
+        res.end(JSON.stringify({ reply: data.reply || '', filtered: Boolean(data.filtered) }));
+      } catch (e) {
+        res.writeHead(500, cors);
+        res.end(JSON.stringify({ error: 'حصل خطأ مؤقت' }));
+      }
+      return;
+    }
     if (req.url === '/qr' || req.url === '/qr/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
