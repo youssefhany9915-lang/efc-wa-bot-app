@@ -1,0 +1,18 @@
+{
+  "name": "efc-wa-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WhatsApp group bot for the eFootball Champions tournament: answers player questions from the knowledge base and runs organizer moderation commands.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dry": "node test-dry.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "baileys": "7.3.0",
+    "pino": "^9.5.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}

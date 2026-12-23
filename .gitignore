@@ -1,0 +1,8 @@
+node_modules/
+data/
+auth/
+*.json.bak
+.env
+.env.*
+creds.json
+*.log
