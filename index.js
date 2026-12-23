@@ -28,6 +28,141 @@ const CFG = {
   dryRun: process.env.DRY_RUN === '1',
 };
 
+const CHAT_HTML = String.raw`<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مساعد أبطال إيفوتبول</title>
+<meta name="theme-color" content="#0b1020">
+<style>
+  :root{--bg:#0b1020;--card:#151c33;--line:#25304d;--gold:#f5c451;--txt:#eef2ff;--muted:#93a0c0}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:radial-gradient(120% 80% at 50% 0%,#17223f 0%,var(--bg) 55%);color:var(--txt);
+       font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;display:flex;flex-direction:column;min-height:100dvh}
+  header{padding:14px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);background:rgba(11,16,32,.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
+  .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#f5c451,#c9971f);display:grid;place-items:center;font-weight:800;color:#1a1200;font-size:15px}
+  header h1{font-size:16px;margin:0;font-weight:700}
+  header p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+  main{flex:1;padding:16px 14px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;max-width:760px;width:100%;margin:0 auto}
+  .msg{max-width:88%;padding:11px 14px;border-radius:16px;line-height:1.75;font-size:15px;white-space:pre-wrap;word-wrap:break-word}
+  .bot{background:var(--card);border:1px solid var(--line);border-bottom-right-radius:6px;align-self:flex-start}
+  .user{background:linear-gradient(145deg,#2a63ff,#1a3fb8);border-bottom-left-radius:6px;align-self:flex-end}
+  .bot a{color:var(--gold)}
+  .src{display:block;margin-top:8px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line);padding-top:6px;word-break:break-all}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 10px;max-width:760px;margin:0 auto;width:100%}
+  .chip{background:#182142;border:1px solid var(--line);color:var(--txt);font-size:13px;padding:8px 12px;border-radius:999px}
+  form{display:flex;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(11,16,32,.92);position:sticky;bottom:0;max-width:760px;margin:0 auto;width:100%}
+  input{flex:1;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:14px;padding:13px 14px;font-size:15px;font-family:inherit}
+  input:focus{outline:2px solid #2a63ff55;border-color:#2a63ff}
+  button{background:linear-gradient(145deg,#f5c451,#d9a52c);color:#1a1200;border:0;border-radius:14px;padding:0 18px;font-weight:800;font-size:15px;font-family:inherit}
+  button:disabled{opacity:.55}
+  .dots span{animation:b 1.2s infinite;display:inline-block}
+  .dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+  @keyframes b{0%,60%,100%{opacity:.25}30%{opacity:1}}
+  footer{text-align:center;font-size:11px;color:var(--muted);padding:0 0 6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">EFC</div>
+  <div>
+    <h1>مساعد أبطال إيفوتبول</h1>
+    <p>اسأل في التكتيك والتشكيل والكروت — الرد من مكتبة اللعبة</p>
+  </div>
+</header>
+
+<main id="log">
+  <div class="msg bot">أهلاً 👋 اسألني أي حاجة عن اللعبة: تكتيك، تشكيل، مدرب، كروت، أو إزاي تلعب ضد خصم معين.
+النتايج والترتيب والمواعيد مش هنا — دي على موقع البطولة.</div>
+</main>
+
+<div class="chips">
+  <button class="chip" type="button">ازاي أدافع ضد 4-3-3؟</button>
+  <button class="chip" type="button">أحسن مدرب للاستحواذ؟</button>
+  <button class="chip" type="button">إيه الفرق بين 4-2-3-1 و4-3-3؟</button>
+</div>
+
+<form id="f">
+  <input id="q" placeholder="اكتب سؤالك…" autocomplete="off" enterkeyhint="send">
+  <button id="b" type="submit">إرسال</button>
+</form>
+<footer>الردود من مكتبة موثقة، ولو المعلومة مش موجودة بيقولك إنها من معرفة عامة</footer>
+
+<script>
+const API = 'https://95bexk97z8.apps.bot-hosting.cloud/ask';
+const log = document.getElementById('log');
+const form = document.getElementById('f');
+const input = document.getElementById('q');
+const btn = document.getElementById('b');
+
+function bubble(text, cls){
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d;
+}
+
+function renderAnswer(el, text){
+  el.textContent = '';
+  const m = text.match(/([\s\S]*?)(المصدر:\s*(\S+))\s*$/);
+  if (m) {
+    const body = document.createElement('span');
+    body.textContent = m[1].trim();
+    const src = document.createElement('span');
+    src.className = 'src';
+    const a = document.createElement('a');
+    a.href = m[3]; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = m[3];
+    src.append('المصدر: ', a);
+    el.append(body, src);
+  } else {
+    el.textContent = text;
+  }
+  log.scrollTop = log.scrollHeight;
+}
+
+async function ask(q){
+  bubble(q, 'user');
+  const out = bubble('', 'bot');
+  out.innerHTML = '<span class="dots"><span>•</span><span>•</span><span>•</span></span>';
+  btn.disabled = true;
+  try {
+    const r = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.reply) throw new Error(data.error || 'failed');
+    renderAnswer(out, data.reply);
+  } catch (e) {
+    out.textContent = 'مش قادر أرد دلوقتي، جرّب تاني بعد شوية.';
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+}
+
+form.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  ask(q);
+});
+
+document.querySelectorAll('.chip').forEach((c) => {
+  c.addEventListener('click', () => ask(c.textContent));
+});
+</script>
+</body>
+</html>
+`;
+
 const startedAt = Date.now();
 const seen = new Set();
 const lastByChat = new Map();
@@ -49,6 +184,11 @@ let latestQr = null;
 
 function startHealthServer() {
   const server = http.createServer(async (req, res) => {
+    if (req.url === '/chat' || req.url === '/chat/' || req.url === '/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(CHAT_HTML);
+      return;
+    }
     if (req.method === 'OPTIONS') {
       res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
       res.end();
