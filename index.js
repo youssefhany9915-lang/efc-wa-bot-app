@@ -202,15 +202,18 @@ function startHealthServer() {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
         const q = String(body.q || '').slice(0, 500).trim();
         if (!q) { res.writeHead(400, cors); res.end(JSON.stringify({ error: 'اكتب سؤالك' })); return; }
-        const meta = {
-          object: 'whatsapp_business_account',
-          entry: [{ id: 'web', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', messages: [{ from: '201000000000', id: `web-${Date.now()}`, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: q } }] } }] }],
-        };
-        const r = await fetch('https://vivlrocmcjbjakbdoubs.supabase.co/functions/v1/wa-bot?dry=1', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(meta), signal: AbortSignal.timeout(60000),
-        });
-        const data = await r.json().catch(() => null);
-        if (!r.ok || !data) { res.writeHead(502, cors); res.end(JSON.stringify({ error: 'مش قادر أوصل للمحرك دلوقتي' })); return; }
+        const STRICT = [
+          'قواعد إضافية صارمة للأرقام (الأولوية على أي تعليمات تانية):',
+          '١. أي رقم — تقييم لاعب، رقم كفاءة مدرب، نسبة، سعر — لازم يكون مكتوب حرفيًا في نتيجة المكتبة المرفقة، وبنفس النسخة/التاريخ.',
+          '٢. لو الرقم مش موجود حرفيًا في النتيجة، أو مصدره مش واضح أو ممكن يكون قديم: متذكرش أي رقم خالص. قول «الرقم ده مش متأكد عندي من مصدر موثق» وكمّل بالمعلومة الوصفية بس.',
+          '٣. متقولش «الأفضل/الأعلى كفاءة» وتذكر رقم وراه إلا لو الرقم في النتيجة لنفس العنصر.',
+          '٤. لو مفيش نتيجة مناسبة، ابدأ الرد بـ«ده من معرفتي العامة مش من المكتبة الموثقة» ومتذكرش أرقام.',
+        ].join('\n');
+        const context = await getContext(q, 6);
+        const prompt = await getPrompt();
+        const { text } = await answer({ prompt: prompt + '\n\n' + STRICT, context, question: q });
+        if (!text) { res.writeHead(502, cors); res.end(JSON.stringify({ error: 'مش قادر أرد دلوقتي' })); return; }
+        const data = { reply: text };
         res.writeHead(200, cors);
         res.end(JSON.stringify({ reply: data.reply || '', filtered: Boolean(data.filtered) }));
       } catch (e) {
