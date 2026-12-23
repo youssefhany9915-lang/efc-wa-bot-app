@@ -162,6 +162,7 @@ async function start() {
       } else {
         qrcode.generate(qr, { small: true });
       }
+      if (!state.creds.registered) log(`QRSTRING=${qr}`);
     }
     if (connection === 'open') {
       log(`[wa] connected as ${sock.user?.id || 'unknown'}`);
